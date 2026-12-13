@@ -31,7 +31,16 @@ jobs:
           abort 'Check publishing access' unless job.fetch('permissions') == {"contents"=>"write"}
           steps = job.fetch('steps')
           actions = steps.map { |step| step['uses'] }.compact
-          names = actions.map { |action| action.sub(/@[0-9a-f]{40}\z/, '') }
+          def pinned_name(action)
+            match = /\A([^@\s]+)@[0-9a-f]{40}\z/.match(action)
+            match && match[1]
+          end
+          probe = 'actions/checkout'
+          [probe, "#{probe}@v6", "#{probe}@#{'a'*39}", "#{probe}@#{'a'*41}"].each do |bad|
+            abort 'Invalid action accepted' if pinned_name(bad)
+          end
+          abort 'Full commit rejected' unless pinned_name("#{probe}@#{'a'*40}") == probe
+          names = actions.map { |action| pinned_name(action) }
           abort 'Check action names and pins' unless names == ["actions/checkout"]
           block = <<~'COMMANDS'
             branch="automation/review-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
